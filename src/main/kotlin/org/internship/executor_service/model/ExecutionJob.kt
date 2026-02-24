@@ -18,8 +18,8 @@ data class ExecutionJob(
     @Column(nullable = false)
     var script: String,
 
-    var cpuCount: Int,
-    var memoryMb: Int,
+    var cpuCount: Double?,
+    var memoryMb: Int?,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
