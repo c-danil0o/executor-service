@@ -10,4 +10,6 @@ data class JobResponse(
     val memoryMb: Int?,
     val status: JobStatus,
     val exitCode: Int?,
+    val stdout: String?,
+    val stderr: String?,
 )
