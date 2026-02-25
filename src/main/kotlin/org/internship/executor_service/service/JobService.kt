@@ -4,7 +4,6 @@ import org.internship.executor_service.controller.dto.CreateJobRequest
 import org.internship.executor_service.controller.dto.JobResponse
 import org.internship.executor_service.executor.KubernetesExecutor
 import org.internship.executor_service.model.ExecutionJob
-import org.internship.executor_service.model.JobStatus
 import org.internship.executor_service.repository.JobRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -44,6 +43,8 @@ class JobService(
         cpu = this.cpuCount,
         memoryMb = this.memoryMb,
         status = this.status,
-        exitCode = this.exitCode
+        exitCode = this.exitCode,
+        stdout = this.stdout,
+        stderr = this.stderr
     )
 }
