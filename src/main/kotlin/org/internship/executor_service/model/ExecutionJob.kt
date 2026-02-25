@@ -28,8 +28,5 @@ data class ExecutionJob(
     var exitCode: Int? = null,
 
     @Column(columnDefinition = "TEXT")
-    var stdout: String? = null,
-
-    @Column(columnDefinition = "TEXT")
-    var stderr: String? = null
+    var output: String? = null
 )

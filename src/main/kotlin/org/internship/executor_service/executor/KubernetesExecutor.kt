@@ -128,7 +128,7 @@ class KubernetesExecutor(
         }
 
         val logs = readPodLogs(k8sJobName)
-        updateStatus(jobId, JobStatus.TIMED_OUT, -1, logs, null)
+        updateStatus(jobId, JobStatus.TIMED_OUT, -1, logs)
         cleanupKubernetesJob(k8sJobName)
     }
 
@@ -145,9 +145,9 @@ class KubernetesExecutor(
 
         val logs = readPodLogs(k8sJobName)
         if (exitCode == 0) {
-            updateStatus(jobId, JobStatus.FINISHED, exitCode, logs, null)
+            updateStatus(jobId, JobStatus.FINISHED, exitCode, logs)
         } else {
-            updateStatus(jobId, JobStatus.FAILED, exitCode, logs, null)
+            updateStatus(jobId, JobStatus.FAILED, exitCode, logs)
         }
     }
 
@@ -183,8 +183,7 @@ class KubernetesExecutor(
         id: UUID,
         status: JobStatus,
         exitCode: Int? = null,
-        stdout: String? = null,
-        stderr: String? = null
+        output: String? = null
     ) {
         val job = jobRepository.findById(id).orElse(null) ?: return
         if (job.status.isTerminal()) return
@@ -193,8 +192,7 @@ class KubernetesExecutor(
 
         job.status = status
         if (exitCode != null) job.exitCode = exitCode
-        if (stdout != null) job.stdout = stdout
-        if (stderr != null) job.stderr = stderr
+        if (output != null) job.output = output
         jobRepository.save(job)
     }
 

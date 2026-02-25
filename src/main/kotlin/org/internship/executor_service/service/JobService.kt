@@ -44,7 +44,6 @@ class JobService(
         memoryMb = this.memoryMb,
         status = this.status,
         exitCode = this.exitCode,
-        stdout = this.stdout,
-        stderr = this.stderr
+        output = this.output
     )
 }
