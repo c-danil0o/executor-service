@@ -8,7 +8,7 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
     show-sql: true
 
   h2:
@@ -24,5 +24,6 @@ executor:
   namespace: default
   image: ubuntu:22.04
   timeout-seconds: 1800
+  poll-interval-ms: 2000
   reconcile-enabled: true
   reconcile-interval-ms: 30000

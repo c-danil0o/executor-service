@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 @Service
 class KubernetesExecutor(
@@ -19,39 +20,49 @@ class KubernetesExecutor(
     @Value("\${executor.poll-interval-ms:2000}") private val pollIntervalMs: Long
 ) {
     private val logger = LoggerFactory.getLogger(KubernetesExecutor::class.java)
+    private val inFlightJobs: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
     @Async("executorJobTaskExecutor")
     fun runJobInKubernetes(jobId: UUID) {
-        val record = jobRepository.findById(jobId).orElse(null) ?: return
-        if (record.status.isTerminal()) return
-
-        val k8sJobName = toK8sJobName(jobId)
+        if (!inFlightJobs.add(jobId)) {
+            logger.debug("Job {} already has an active executor; skipping", jobId)
+            return
+        }
 
         try {
-            val existingJob = gateway.getJobSnapshot(namespace, k8sJobName)
-            if (existingJob == null) {
-                updateStatus(jobId, JobStatus.STARTING)
-                logger.info("Creating executor job {} for job {}", k8sJobName, jobId)
-                try {
-                    val spec = KubernetesExecutionSpec(
-                        image = image,
-                        script = record.script,
-                        cpuCount = record.cpuCount,
-                        memoryMb = record.memoryMb,
-                        timeoutSeconds = timeoutSeconds
-                    )
-                    gateway.createJob(namespace, k8sJobName, jobId, spec)
-                } catch (e: KubernetesClientException) {
-                    if (e.code != 409) throw e
-                    logger.info("Kubernetes job {} already exists; continuing to monitor", k8sJobName)
-                }
-            }
+            val record = jobRepository.findById(jobId).orElse(null) ?: return
+            if (record.status.isTerminal()) return
 
-            monitorJobUntilTerminal(jobId, k8sJobName)
-        } catch (e: Exception) {
-            logger.error("Job {} failed abruptly: {}", jobId, e.message, e)
-            updateStatus(jobId, JobStatus.FAILED, -1)
-            cleanupKubernetesJob(k8sJobName)
+            val k8sJobName = toK8sJobName(jobId)
+
+            try {
+                val existingJob = gateway.getJobSnapshot(namespace, k8sJobName)
+                if (existingJob == null) {
+                    updateStatus(jobId, JobStatus.STARTING)
+                    logger.info("Creating executor job {} for job {}", k8sJobName, jobId)
+                    try {
+                        val spec = KubernetesExecutionSpec(
+                            image = image,
+                            script = record.script,
+                            cpuCount = record.cpuCount,
+                            memoryMb = record.memoryMb,
+                            timeoutSeconds = timeoutSeconds
+                        )
+                        gateway.createJob(namespace, k8sJobName, jobId, spec)
+                    } catch (e: KubernetesClientException) {
+                        if (e.code != 409) throw e
+                        logger.info("Kubernetes job {} already exists; continuing to monitor", k8sJobName)
+                    }
+                }
+
+                monitorJobUntilTerminal(jobId, k8sJobName)
+            } catch (e: Exception) {
+                logger.error("Job {} failed abruptly: {}", jobId, e.message, e)
+                updateStatus(jobId, JobStatus.FAILED, -1)
+                cleanupKubernetesJob(k8sJobName)
+            }
+        } finally {
+            inFlightJobs.remove(jobId)
         }
     }
 
@@ -62,10 +73,7 @@ class KubernetesExecutor(
         while (System.currentTimeMillis() - start < timeoutMillis) {
             val snapshot = gateway.getJobSnapshot(namespace, k8sJobName)
             if (snapshot == null) {
-                val current = jobRepository.findById(jobId).orElse(null) ?: return
-                if (!current.status.isTerminal()) {
-                    updateStatus(jobId, JobStatus.FAILED, -1)
-                }
+                updateStatus(jobId, JobStatus.FAILED, -1)
                 return
             }
 
@@ -90,8 +98,19 @@ class KubernetesExecutor(
     private fun finalizeFromPodState(jobId: UUID, k8sJobName: String) {
         val pod = gateway.getLatestPod(namespace, k8sJobName)
         val exitCode = pod?.exitCode ?: -1
+        val podName = pod?.podName
 
-        val logs = readPodLogs(k8sJobName)
+        val logs = if (podName != null) {
+            try {
+                gateway.getPodLogs(namespace, podName)
+            } catch (e: Exception) {
+                logger.warn("Failed reading logs for {}: {}", k8sJobName, e.message)
+                null
+            }
+        } else {
+            null
+        }
+
         if (exitCode == 0) {
             updateStatus(jobId, JobStatus.FINISHED, exitCode, logs)
         } else {
@@ -124,22 +143,17 @@ class KubernetesExecutor(
         exitCode: Int? = null,
         output: String? = null
     ) {
-        val job = jobRepository.findById(id).orElse(null) ?: return
-        if (job.status.isTerminal()) return
-
-        if (status == JobStatus.RUNNING && job.status == JobStatus.RUNNING) return
-
-        job.status = status
-        if (exitCode != null) job.exitCode = exitCode
-        if (output != null) job.output = output
-        jobRepository.save(job)
+        val updated = jobRepository.updateStatusAtomically(
+            id = id,
+            status = status,
+            exitCode = exitCode,
+            output = output,
+            terminalStatuses = JobStatus.terminalStatuses
+        )
+        if (updated == 0) {
+            logger.debug("Status update to {} skipped for job {} (already terminal or missing)", status, id)
+        }
     }
 
     private fun toK8sJobName(jobId: UUID): String = "executor-job-$jobId".lowercase()
-
-    private fun JobStatus.isTerminal(): Boolean {
-        return this == JobStatus.FINISHED ||
-            this == JobStatus.FAILED ||
-            this == JobStatus.TIMED_OUT
-    }
 }
