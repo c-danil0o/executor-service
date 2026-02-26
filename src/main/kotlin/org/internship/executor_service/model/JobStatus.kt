@@ -6,6 +6,5 @@ enum class JobStatus {
     RUNNING,
     FINISHED,
     FAILED,
-    TIMED_OUT,
-    CANCELLED
+    TIMED_OUT
 }
