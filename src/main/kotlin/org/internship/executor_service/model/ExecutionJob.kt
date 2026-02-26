@@ -10,16 +10,16 @@ import jakarta.persistence.Id
 import java.util.UUID
 
 @Entity
-data class ExecutionJob(
+class ExecutionJob(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     var id: UUID? = null,
 
     @Column(nullable = false)
-    var script: String,
+    var script: String = "",
 
-    var cpuCount: Double?,
-    var memoryMb: Int?,
+    var cpuCount: Double? = null,
+    var memoryMb: Int? = null,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -29,4 +29,14 @@ data class ExecutionJob(
 
     @Column(columnDefinition = "TEXT")
     var output: String? = null
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ExecutionJob) return false
+        return id != null && id == other.id
+    }
+
+    override fun hashCode(): Int {
+        return id?.hashCode() ?: 0
+    }
+}
