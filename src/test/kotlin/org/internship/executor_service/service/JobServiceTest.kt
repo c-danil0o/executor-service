@@ -93,6 +93,36 @@ class JobServiceTest {
     }
 
     @Test
+    fun getAllJobs_returnsMappedResponses() {
+        val job1 = ExecutionJob(
+            id = UUID.randomUUID(),
+            script = "echo one",
+            cpuCount = 0.5,
+            memoryMb = 256,
+            status = JobStatus.QUEUED
+        )
+        val job2 = ExecutionJob(
+            id = UUID.randomUUID(),
+            script = "echo two",
+            cpuCount = 1.0,
+            memoryMb = 512,
+            status = JobStatus.FINISHED,
+            exitCode = 0,
+            output = "two"
+        )
+
+        `when`(jobRepository.findAll()).thenReturn(listOf(job1, job2))
+
+        val responses = jobService.getAllJobs()
+
+        assertEquals(2, responses.size)
+        assertEquals(job1.id, responses[0].id)
+        assertEquals(JobStatus.QUEUED, responses[0].status)
+        assertEquals(job2.id, responses[1].id)
+        assertEquals(JobStatus.FINISHED, responses[1].status)
+    }
+
+    @Test
     fun getJob_whenMissing_throwsNotFound() {
         val id = UUID.randomUUID()
         `when`(jobRepository.findById(id)).thenReturn(Optional.empty())

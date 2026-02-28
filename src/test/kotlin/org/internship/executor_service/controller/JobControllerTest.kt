@@ -66,4 +66,34 @@ class JobControllerTest {
         assertEquals(expected, actual)
         verify(jobService).getJob(id)
     }
+
+    @Test
+    fun getAllJobs_delegatesToService() {
+        val expected = listOf(
+            JobResponse(
+                id = UUID.randomUUID(),
+                script = "echo one",
+                cpu = 0.5,
+                memoryMb = 256,
+                status = JobStatus.QUEUED,
+                exitCode = null,
+                output = null
+            ),
+            JobResponse(
+                id = UUID.randomUUID(),
+                script = "echo two",
+                cpu = 1.0,
+                memoryMb = 512,
+                status = JobStatus.FINISHED,
+                exitCode = 0,
+                output = "two"
+            )
+        )
+        `when`(jobService.getAllJobs()).thenReturn(expected)
+
+        val actual = controller.getAllJobs()
+
+        assertEquals(expected, actual)
+        verify(jobService).getAllJobs()
+    }
 }

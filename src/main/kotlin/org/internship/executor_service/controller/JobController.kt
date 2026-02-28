@@ -25,6 +25,11 @@ class JobController(
         return jobService.submitJob(request)
     }
 
+    @GetMapping
+    fun getAllJobs(): List<JobResponse> {
+        return jobService.getAllJobs()
+    }
+
     @GetMapping("/{id}")
     fun getJobStatus(@PathVariable id: UUID): JobResponse{
         return jobService.getJob(id)

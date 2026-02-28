@@ -30,6 +30,10 @@ class JobService(
         return savedJob.toResponse()
     }
 
+    fun getAllJobs(): List<JobResponse> {
+        return jobRepository.findAll().map { it.toResponse() }
+    }
+
     fun getJob(id: UUID): JobResponse{
         val job = jobRepository.findById(id).orElseThrow {
             ResponseStatusException(HttpStatus.NOT_FOUND, "Job not found")
