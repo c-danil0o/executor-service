@@ -69,9 +69,27 @@ class KubernetesExecutor(
     private fun monitorJobUntilTerminal(jobId: UUID, k8sJobName: String) {
         val start = System.currentTimeMillis()
         val timeoutMillis = timeoutSeconds * 1000
+        val maxConsecutiveErrors = 3
+        var consecutiveErrors = 0
 
         while (System.currentTimeMillis() - start < timeoutMillis) {
-            val snapshot = gateway.getJobSnapshot(namespace, k8sJobName)
+            val snapshot: KubernetesJobSnapshot?
+            try {
+                snapshot = gateway.getJobSnapshot(namespace, k8sJobName)
+                consecutiveErrors = 0
+            } catch (e: Exception) {
+                consecutiveErrors++
+                logger.warn(
+                    "Transient error polling job {} ({}/{}): {}",
+                    k8sJobName, consecutiveErrors, maxConsecutiveErrors, e.message
+                )
+                if (consecutiveErrors >= maxConsecutiveErrors) {
+                    throw e
+                }
+                Thread.sleep(pollIntervalMs)
+                continue
+            }
+
             if (snapshot == null) {
                 updateStatus(jobId, JobStatus.FAILED, -1)
                 return
