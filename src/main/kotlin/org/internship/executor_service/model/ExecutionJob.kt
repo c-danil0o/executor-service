@@ -15,7 +15,7 @@ class ExecutionJob(
     @GeneratedValue(strategy = GenerationType.UUID)
     var id: UUID? = null,
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     var script: String = "",
 
     var cpuCount: Double? = null,
